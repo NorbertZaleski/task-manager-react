@@ -50,6 +50,7 @@ export type Note = {
   position: number;
   attachments?: Attachment[];
   checklists?: Checklist[];
+  commentsCount?: number;
 };
 
 export type Column = {

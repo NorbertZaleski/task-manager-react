@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Note from "../models/Note.model.js";
 import Label from "../models/Label.model.js";
 import Column from "../models/Column.model.js";
-import { toClientNote } from "./board.controller.js";
+import { toClientNote, withCommentsCount } from "./board.controller.js";
 import { getMembership } from "../middleware/boardAccess.js";
 import logActivity from "../utils/logActivity.js";
 import NoteActivityModel from "../models/NoteActivity.model.js";
@@ -58,7 +58,7 @@ export async function getAllNotes(req, res) {
 
         const notes = await Note.find({board: boardId}).sort({position: 1}).lean();
 
-        res.status(200).json(notes.map(toClientNote));
+        res.status(200).json(await withCommentsCount(notes));
     } catch (error) {
         console.error("Error in getAllNotes controller", error);
         res.status(500).json({message:"Internal server error"});

@@ -1,8 +1,9 @@
-import { Clock } from "lucide-react";
-import { getDueStatus } from "../utils/dueDate";
+import { AlignLeft, Clock, Eye, MessageSquareText, Paperclip } from "lucide-react";
+import { getDueStatus, formatDueDate, dueClassBase, dueStatusClass } from "../utils/dueDate";
 import { getTextColor } from "../utils/getTextColor";
 import { useLabels } from "../context/LabelsContext";
 import type { Note } from "../types/types";
+import { useAuth } from "../context/AuthContext";
 
 type CardProps = {
     note: Note;
@@ -18,6 +19,9 @@ function Card({ note, onOpen, onDropNote, isDragging, onDragStartNote, onDragHov
     const { labels, compactLabels, toggleCompactLabels } = useLabels();
     const noteLabels = labels.filter((l) => note.labelIds?.includes(l.id));
     const dueStatus = note.dueDate ? getDueStatus(note.dueDate, note.completed) : null;
+    const user = useAuth();
+    
+    const commentsCount = note.commentsCount ?? 0;
 
     return (
         <div
@@ -85,9 +89,36 @@ function Card({ note, onOpen, onDropNote, isDragging, onDragStartNote, onDragHov
                 {note.title}
             </p>
 
-            <div className="pt-1">
+            <div className="flex gap-2 pt-1 c items-center text-(--text-mute)">
+                {user.user?.id && note.assigneeIds?.includes(user.user.id) && (
+                    <Eye size={16} />
+                )}
+
                 {note.dueDate && dueStatus && dueStatus !== "completed" && (
-                    <Clock size={16} />
+                    <span className={`flex items-center gap-1 h-6 ${dueClassBase} ${dueStatusClass[dueStatus]}`}>
+                        <Clock size={16} />
+                        {formatDueDate(note.dueDate)}
+                    </span>
+                )}
+
+                {note.content && (
+                    <span>
+                        <AlignLeft size={16}/>
+                    </span>
+                )}
+                {/*fix licznik >0, działa ale naprawić żeby bez odświeżania był update*/}
+                {commentsCount>0 && (
+                    <span>
+                        <MessageSquareText size={16}/>
+                        {commentsCount}
+                    </span>
+                )}
+
+                {/*fix for imgs*/}
+                {note.attachments?.length>0 && (
+                    <span>
+                        <Paperclip size={16} />
+                    </span>
                 )}
             </div>
 

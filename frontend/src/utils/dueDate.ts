@@ -43,11 +43,11 @@ export function getDueStatus(iso: string, completed = false): DueStatus {
     return "normal";
 }
 
-export const dueClassBase = "font-semibold text-[10px] text-(--text) rounded-xs px-1 py-0.5";
+export const dueClassBase = "font-semibold text-[12px] rounded-sm p-1 w-fit";
 
 export const dueStatusClass: Record<DueStatus, string> = {
-    completed: "text-(--text-dark) bg-[#6CC551]",
-    overdue: "bg-[#E71D36]",
-    soon: "text-(--text-dark) bg-[#F4E285]",
-    normal: "",
+    completed: "text-(--text-dark) bg-[#6CC551] hover:bg-[#6CC551]/80",
+    overdue: "text-(--text) bg-[#E71D36]/80 hover:bg-[#E71D36]/50",
+    soon: "text-(--text-dark) bg-[#F4E285] hover:bg-[#F4E285]/80",
+    normal: "text-(--text-mute) hover:bg-black/15",
 };

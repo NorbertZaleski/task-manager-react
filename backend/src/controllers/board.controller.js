@@ -5,6 +5,7 @@ import Column from "../models/Column.model.js";
 import mongoose from "mongoose";
 import { parseBackground } from "../utils/parseBackground.js";
 import BoardMember from "../models/BoardMember.model.js";
+import NoteActivityModel from "../models/NoteActivity.model.js";
 
 const toClientBoard = ({ _id, __v, permissions, ...rest }) => ({ id: _id.toString(), ...rest });
 
@@ -49,6 +50,19 @@ const toClientMember = (m) => ({
     role: m.role,
 });
 
+export async function withCommentsCount(notes) {
+    if (!notes.length) return [];
+    const counts = await NoteActivityModel.aggregate([
+        { $match: { note: { $in: notes.map((n) => n._id) }, type: "comment" } },
+        { $group: { _id: "$note", count: { $sum: 1 } } },
+    ]);
+    const map = new Map(counts.map((c) => [String(c._id), c.count]));
+    return notes.map((n) => ({
+        ...toClientNote(n),
+        commentsCount: map.get(String(n._id)) ?? 0,
+    }));
+}
+
 export async function getAllBoards(req, res) {
     try {
         const memberships = await BoardMember
@@ -85,10 +99,12 @@ export async function getBoard(req,res) {
                 .lean(),
         ]);
 
+        const notesWithCounts = await withCommentsCount(notes);
+
         res.status(200).json({
             ...toClientBoard(board),
             columns: columns.map(toClientColumn),
-            notes: notes.map(toClientNote),
+            notes: notesWithCounts,
             members: members.filter((m) => m.user).map(toClientMember),
             role: req.membership.role,
             permissions: req.permissions,

@@ -64,6 +64,14 @@ const noteSchema = new mongoose.Schema({
 }, { timestamps: true }
 );
 
+noteSchema.virtual("comments", {
+  ref: "NoteActivity",
+  localField: "_id",
+  foreignField: "note",
+  match: { type: "comment" },
+  options: { select: "_id" },
+});
+
 noteSchema.index({ column: 1, position: 1 });
 
 const Note = mongoose.model("Note", noteSchema);

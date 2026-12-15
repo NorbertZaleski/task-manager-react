@@ -22,11 +22,11 @@ function estimateDataUrlSize(src: string) {
 }
 
 const formatDate = (ts: number) =>
-    new Intl.DateTimeFormat("pl-PL", {
+    new Intl.DateTimeFormat("en-GB", {
         day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
     }).format(ts);
 
-function ImagePreview({ image, onClose, onDelete }: { image: ImageMeta; onClose: () => void, onDelete: ()=> void }) {
+function ImagePreview({ image, onClose, onDelete }: { image: ImageMeta; onClose: () => void, onDelete: () => void }) {
     const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
 
     const openInNewTab = async () => {
@@ -79,7 +79,7 @@ function ImagePreview({ image, onClose, onDelete }: { image: ImageMeta; onClose:
                 <h2 className="text-2xl font-bold">{image.name || "Image"}</h2>
 
                 <p className="text-sm text-white/80">
-                    {image.addedAt != null && <>Dodano {formatDate(image.addedAt)} • </>}
+                    {image.addedAt != null && <>Added {formatDate(image.addedAt)} • </>}
                     {size != null && formatBytes(size)}
                     {dims && <> • {dims.w} × {dims.h} px</>}
                 </p>

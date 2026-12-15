@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import DOMPurify from "dompurify";
 import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, List, ListOrdered, ImagePlus } from "lucide-react";
 import Button from "./Button";
+import ImagePreview, { type ImageMeta } from "./ImagePreview";
+import ImageWithMeta from "./ImageWithMeta";
 
 type RichTextEditorProps = {
     value: string;
@@ -18,7 +19,10 @@ type RichTextEditorProps = {
 
 const CONTENT_STYLES =
     "[&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_strong]:font-bold " +
-    "[&_em]:italic [&_u]:underline [&_s]:line-through [&_img]:max-w-full [&_img]:rounded [&_img]:my-2";
+    "[&_em]:italic [&_u]:underline [&_s]:line-through [&_img]:max-w-full [&_img]:rounded [&_img]:my-2 " +
+    "[&_img]:cursor-pointer [&_img.ProseMirror-selectednode]:outline-1 " +
+    "[&_img.ProseMirror-selectednode]:outline-(--border-active-textarea)";
+
 
 function toHtml(v: string) {
     if (!v) return "";
@@ -48,7 +52,14 @@ async function fileToDataUrl(file: File, maxSize = 1280, quality = 0.8): Promise
 async function insertImages(editor: Editor, files: File[]) {
     for (const file of files.filter((f) => f.type.startsWith("image/"))) {
         const src = await fileToDataUrl(file);
-        editor.chain().focus().setImage({ src }).run();
+        editor
+            .chain()
+            .focus()
+            .insertContent({
+                type: "image",
+                attrs: { src, alt: file.name, name: file.name, size: file.size, addedAt: Date.now() },
+            })
+            .run();
     }
 }
 
@@ -79,12 +90,13 @@ function Editor_({ initial, placeholder, className, onSave, onCancel }: {
     const cancelRef = useRef(onCancel);
     cancelRef.current = onCancel;
     const [focused, setFocused] = useState(true);
+    const [preview, setPreview] = useState<(ImageMeta & { pos: number; nodeSize: number }) | null>(null);
 
     const editor = useEditor({
         shouldRerenderOnTransaction: true,
         extensions: [
             StarterKit,
-            Image.configure({ allowBase64: true }),
+            ImageWithMeta.configure({ allowBase64: true }),
             Placeholder.configure({ placeholder }),
         ],
         content: toHtml(initial),
@@ -111,6 +123,18 @@ function Editor_({ initial, placeholder, className, onSave, onCancel }: {
                 if (!files.length || !editorRef.current) return false;
                 e.preventDefault();
                 insertImages(editorRef.current, files);
+                return true;
+            },
+            handleDoubleClickOn: (_v, pos, node) => {
+                if (node.type.name !== "image") return false;
+                setPreview({
+                    src: node.attrs.src,
+                    name: node.attrs.name ?? node.attrs.alt,
+                    size: node.attrs.size,
+                    addedAt: node.attrs.addedAt,
+                    pos,
+                    nodeSize: node.nodeSize,
+                });
                 return true;
             },
             transformPastedHTML: (html) =>
@@ -163,6 +187,17 @@ function Editor_({ initial, placeholder, className, onSave, onCancel }: {
                 <Button variant="primary" onMouseDown={(e) => e.preventDefault()} onClick={() => saveRef.current()}>Save</Button>
                 <Button variant="ghost" onMouseDown={(e) => e.preventDefault()} onClick={onCancel}>Cancel</Button>
             </div>
+
+            {preview && (
+                <ImagePreview
+                    image={preview}
+                    onClose={() => setPreview(null)}
+                    onDelete={() => {
+                        editor.chain().focus().deleteRange({ from: preview.pos, to: preview.pos + preview.nodeSize }).run();
+                        setPreview(null);
+                    }}
+                />
+            )}
         </div>
     );
 }

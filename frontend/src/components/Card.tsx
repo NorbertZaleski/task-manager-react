@@ -108,9 +108,9 @@ function Card({ note, onOpen, onDropNote, isDragging, onDragStartNote, onDragHov
                 )}
                 
                 {commentsCount>0 && (
-                    <span className="flex items-center gap-1">
+                    <span className="flex items-center gap-1 text-sm">
                         <MessageSquareText size={16}/>
-                        {commentsCount}
+                        <span className="leading-none -mt-0.75">{commentsCount}</span>
                     </span>
                 )}
 

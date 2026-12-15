@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { noteActivityService } from "../services/noteActivity.service";
 import type { NoteActivityItem } from "../types/types";
 
-export function useNoteActivity(boardId: string, noteId: string) {
+export function useNoteActivity(boardId: string, noteId: string, onCommentsChange?: (noteId: string, delta: number) => void) {
   const [items, setItems] = useState<NoteActivityItem[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -44,6 +44,7 @@ export function useNoteActivity(boardId: string, noteId: string) {
   const addComment = async (text: string) => {
     const created = await noteActivityService.createComment(boardId, noteId, text);
     setItems((prev) => [created, ...prev]);
+    onCommentsChange?.(noteId, +1);
   };
 
   const editComment = async (commentId: string, text: string) => {
@@ -54,6 +55,7 @@ export function useNoteActivity(boardId: string, noteId: string) {
   const removeComment = async (commentId: string) => {
     await noteActivityService.deleteComment(boardId, noteId, commentId);
     setItems((prev) => prev.filter((i) => i.id !== commentId));
+    onCommentsChange?.(noteId, -1);
   };
 
   return { items, hasMore, loading, error, reload, loadMore, addComment, editComment, removeComment };

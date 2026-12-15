@@ -281,6 +281,16 @@ function BoardList({board, setBoard, onBoardDeleted, onBoardRenamed}: BoardListP
         setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
     }
 
+    function handleCommentsChange(noteId: string, delta: number) {
+        setNotes((prev) =>
+            prev.map((n) =>
+                n.id === noteId
+                    ? { ...n, commentsCount: Math.max(0, (n.commentsCount ?? 0) + delta) }
+                    : n
+            )
+        );
+    }
+
     useEffect(() => {
         const noteId = searchParams.get("note");
         if (!noteId || boardId !== board.id) return;
@@ -405,6 +415,7 @@ function BoardList({board, setBoard, onBoardDeleted, onBoardRenamed}: BoardListP
                 onRenameNote={renameNote}
                 onDelete={handleDeleteNote}
                 onNoteUpdated={handleNoteUpdated}
+                onCommentsChange={handleCommentsChange}
                 members={board.members}
                 />
             )}

@@ -106,9 +106,9 @@ function Card({ note, onOpen, onDropNote, isDragging, onDragStartNote, onDragHov
                         <AlignLeft size={16}/>
                     </span>
                 )}
-                {/*fix licznik >0, działa ale naprawić żeby bez odświeżania był update*/}
+                
                 {commentsCount>0 && (
-                    <span>
+                    <span className="flex items-center gap-1">
                         <MessageSquareText size={16}/>
                         {commentsCount}
                     </span>

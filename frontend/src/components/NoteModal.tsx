@@ -32,11 +32,12 @@ type NoteModalProps = {
     onRenameNote: (noteId: string, title: string) => void;
     onDelete: (noteId: string) => void;
     onNoteUpdated?: (note: Note) => void;
+    onCommentsChange?: (noteId: string, delta: number) => void;
 } 
 
 const NOTE_CONTENT_COLLAPSED_MAX = 440;
 
-function NoteModal({note, columnTitle, members, onClose, onSaveContent, onRenameNote, onDelete, onNoteUpdated}: NoteModalProps){
+function NoteModal({note, columnTitle, members, onClose, onSaveContent, onRenameNote, onDelete, onNoteUpdated, onCommentsChange}: NoteModalProps){
 
     const { boardId } = useParams<{ boardId: string }>();
     const { user } = useAuth();
@@ -79,7 +80,7 @@ function NoteModal({note, columnTitle, members, onClose, onSaveContent, onRename
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [uploading, setUploading] = useState(false);
 
-    const activity = useNoteActivity(boardId ?? "", note.id);
+    const activity = useNoteActivity(boardId ?? "", note.id, onCommentsChange);
     const firstRun = useRef(true);
 
     const [isNoteAssigneesOpen, setIsNoteAssigneesOpen] = useState(false);

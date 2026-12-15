@@ -7,6 +7,9 @@ import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, List, ListOrde
 import Button from "./Button";
 import ImagePreview, { type ImageMeta } from "./ImagePreview";
 import ImageWithMeta from "./ImageWithMeta";
+import { lazy, Suspense } from "react";
+import { Smile } from "lucide-react";
+import { Theme, EmojiStyle } from "emoji-picker-react";
 
 type RichTextEditorProps = {
     value: string;
@@ -23,6 +26,7 @@ const CONTENT_STYLES =
     "[&_img]:cursor-pointer [&_img.ProseMirror-selectednode]:outline-1 " +
     "[&_img.ProseMirror-selectednode]:outline-(--border-active-textarea)";
 
+const EmojiPicker = lazy(() => import("emoji-picker-react"));
 
 function toHtml(v: string) {
     if (!v) return "";
@@ -91,6 +95,10 @@ function Editor_({ initial, placeholder, className, onSave, onCancel }: {
     cancelRef.current = onCancel;
     const [focused, setFocused] = useState(true);
     const [preview, setPreview] = useState<(ImageMeta & { pos: number; nodeSize: number }) | null>(null);
+    const [emojiOpen, setEmojiOpen] = useState(false);
+    const emojiOpenRef = useRef(false);
+    emojiOpenRef.current = emojiOpen;
+    const emojiRef = useRef<HTMLDivElement>(null);
 
     const editor = useEditor({
         shouldRerenderOnTransaction: true,
@@ -107,7 +115,11 @@ function Editor_({ initial, placeholder, className, onSave, onCancel }: {
             },
             handleKeyDown: (_v, e) => {
                 e.stopPropagation();
-                if (e.key === "Escape") { cancelRef.current(); return true; }
+                if (e.key === "Escape") {
+                    if (emojiOpenRef.current) { setEmojiOpen(false); return true; }
+                    cancelRef.current();
+                    return true;
+                }
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { saveRef.current(); return true; }
                 return false;
             },
@@ -147,6 +159,15 @@ function Editor_({ initial, placeholder, className, onSave, onCancel }: {
 
     if (!editor) return null;
 
+    useEffect(() => {
+        if (!emojiOpen) return;
+        const onDown = (e: MouseEvent) => {
+            if (!emojiRef.current?.contains(e.target as Node)) setEmojiOpen(false);
+        };
+        document.addEventListener("mousedown", onDown);
+        return () => document.removeEventListener("mousedown", onDown);
+    }, [emojiOpen]);
+
     return (
         <div className="flex flex-col gap-2">
             <div 
@@ -167,6 +188,31 @@ function Editor_({ initial, placeholder, className, onSave, onCancel }: {
                     <ToolbarButton label="Bullet list" active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={16} /></ToolbarButton>
                     <ToolbarButton label="Numbered list" active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={16} /></ToolbarButton>
                     <ToolbarButton label="Add image" onClick={() => fileInput.current?.click()}><ImagePlus size={16} /></ToolbarButton>
+                    <div className="relative" ref={emojiRef}>
+                        <ToolbarButton label="Emoji" active={emojiOpen} onClick={() => setEmojiOpen((v) => !v)}>
+                            <Smile size={16} />
+                        </ToolbarButton>
+
+                        {emojiOpen && (
+                            <div className="absolute left-0 top-full z-10 mt-1">
+                                <Suspense fallback={null}>
+                                    <EmojiPicker
+                                        theme={Theme.DARK}
+                                        lazyLoadEmojis
+                                        width={300}
+                                        height={350}
+                                        emojiStyle={EmojiStyle.NATIVE}
+                                        previewConfig={{ showPreview: false }}
+                                        style={{ "--epr-emoji-size": "22px" } as React.CSSProperties}
+                                        onEmojiClick={(e) => {
+                                            editor.chain().focus().insertContent(e.emoji).run();
+                                            setEmojiOpen(false);
+                                        }}
+                                    />
+                                </Suspense>
+                            </div>
+                        )}
+                    </div>
                 </div>
                 <EditorContent editor={editor} />
             </div>

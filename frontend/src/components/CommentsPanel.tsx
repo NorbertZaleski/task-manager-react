@@ -1,4 +1,4 @@
-import { ChevronDown, MessageSquareText } from "lucide-react";
+import { ChevronDown, MessageSquareText, SmilePlus } from "lucide-react";
 import EditableText from "./EditableText";
 import { useNoteActivity } from "../hooks/useNoteActivity";
 import type { ActivityLogItem, CommentItem } from "../types/types";
@@ -89,7 +89,8 @@ function CommentRow({
       )}
 
       {isOwn && !editing && (
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          <SmilePlus size={14} className="text-(--text-mute)"/>
           <button
             type="button"
             onClick={() => setEditing(true)}

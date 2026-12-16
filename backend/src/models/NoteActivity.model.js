@@ -22,6 +22,12 @@ const noteActivitySchema = new mongoose.Schema(
         enum: ["comment", "activity"], 
         required: true 
     },
+    reactions: [
+        {
+            emoji: { type: String, required: true },
+            users: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+        },
+    ],
 
     text: { type: String, trim: true, maxlength: 2000 },
     editedAt: { type: Date },

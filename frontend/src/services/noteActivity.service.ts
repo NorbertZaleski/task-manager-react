@@ -22,4 +22,9 @@ export const noteActivityService = {
 
   deleteComment: (boardId: string, noteId: string, commentId: string) =>
     api.delete(`${base(boardId, noteId)}/comments/${commentId}`),
+
+  toggleReaction: (boardId: string, noteId: string, commentId: string, emoji: string) =>
+    api
+      .put<CommentItem>(`${base(boardId, noteId)}/comments/${commentId}/reactions`, { emoji })
+      .then((r) => r.data),
 };

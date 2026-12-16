@@ -93,10 +93,16 @@ type Base = {
   author: ActivityAuthor | null;
 };
 
+export type Reaction = {
+  emoji: string;
+  userIds: string[];
+};
+
 export type CommentItem = Base & {
   type: "comment";
   text: string;
   editedAt: string | null;
+  reactions: Reaction[];
 };
 
 export type ActivityLogItem = Base & {

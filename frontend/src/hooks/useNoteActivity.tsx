@@ -58,5 +58,15 @@ export function useNoteActivity(boardId: string, noteId: string, onCommentsChang
     onCommentsChange?.(noteId, -1);
   };
 
-  return { items, hasMore, loading, error, reload, loadMore, addComment, editComment, removeComment };
+  const toggleReaction = async (commentId: string, emoji: string) => {
+    try {
+      const updated = await noteActivityService.toggleReaction(boardId, noteId, commentId, emoji);
+      setItems((prev) => prev.map((i) => (i.id === commentId ? updated : i)));
+      setError(null);
+    } catch {
+      setError("Failed to update reaction");
+    }
+  };
+
+  return { items, hasMore, loading, error, reload, loadMore, addComment, editComment, removeComment, toggleReaction };
 }

@@ -17,6 +17,12 @@ const toClientActivity = (a) => ({
   author: a.author
     ? { id: a.author._id.toString(), name: a.author.name, avatar: a.author.avatar }
     : null,
+  ...(a.type === "comment" && {
+    reactions: (a.reactions ?? []).map((r) => ({
+      emoji: r.emoji,
+      userIds: r.users.map(String),
+    })),
+  }),
 });
 
 const findBoardNote = async (boardId, noteId) => {
@@ -117,4 +123,52 @@ export const deleteComment = async (req, res) => {
 
   await comment.deleteOne();
   res.status(204).end();
+};
+
+const EMOJI_RE = /^(\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u;
+
+const isSingleEmoji = (value) => {
+  if (typeof value !== "string" || value.length === 0 || value.length > 32) return false;
+  const segments = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value)];
+  return segments.length === 1 && EMOJI_RE.test(value);
+};
+
+export const toggleCommentReaction = async (req, res) => {
+  const note = await findBoardNote(req.params.boardId, req.params.noteId);
+  if (!note) return res.status(404).json({ message: "Note not found" });
+
+  const { commentId } = req.params;
+  if (!mongoose.isValidObjectId(commentId))
+    return res.status(404).json({ message: "Comment not found" });
+
+  const { emoji } = req.body;
+  if (!isSingleEmoji(emoji)) {
+    return res.status(400).json({ message: "Invalid emoji" });
+  }
+
+  const comment = await NoteActivityModel.findOne({
+    _id: commentId,
+    note: note._id,
+    type: "comment",
+  });
+  if (!comment) return res.status(404).json({ message: "Comment not found" });
+
+  const userId = req.user._id;
+  const reaction = comment.reactions.find((r) => r.emoji === emoji);
+
+  if (!reaction) {
+    if (comment.reactions.length >= 20)
+      return res.status(400).json({ message: "Too many different reactions" });
+    comment.reactions.push({ emoji, users: [userId] });
+  } else if (reaction.users.some((u) => u.equals(userId))) {
+    reaction.users.pull(userId);
+    if (reaction.users.length === 0) comment.reactions.pull(reaction._id);
+  } else {
+    reaction.users.push(userId);
+  }
+
+  await comment.save();
+  await comment.populate("author", AUTHOR_FIELDS);
+
+  res.json(toClientActivity(comment));
 };

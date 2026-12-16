@@ -3,8 +3,9 @@ import EditableText from "./EditableText";
 import { useNoteActivity } from "../hooks/useNoteActivity";
 import type { ActivityLogItem, CommentItem } from "../types/types";
 import Avatar from "./Avatar";
-import { useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Button from "./Button";
+import EmojiPicker from "emoji-picker-react";
 
 type CommentsPanelProps = {
   activity: ReturnType<typeof useNoteActivity>;
@@ -47,15 +48,45 @@ const describeActivity = (a: ActivityLogItem) => {
 function CommentRow({
   comment,
   isOwn,
+  currentUserId,
   onEdit,
   onDelete,
+  onReact,
+  onReply,
 }: {
   comment: CommentItem;
   isOwn: boolean;
+  currentUserId: string;
   onEdit: (text: string) => void;
   onDelete: () => void;
+  onReact: (emoji: string) => void;
+  onReply: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  const actionBtn =
+    "flex items-center gap-1 self-start text-xs opacity-60 hover:opacity-100 cursor-pointer underline";
+
+  const pick = (e: { emoji: string }) => {
+    onReact(e.emoji);
+    setPickerOpen(false);
+  };
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPickerOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [pickerOpen]);
 
   return (
     <li className="flex flex-col gap-1">
@@ -88,32 +119,79 @@ function CommentRow({
         </p>
       )}
 
-      {isOwn && !editing && (
-        <div className="flex gap-2 items-center">
-          <SmilePlus size={14} className="text-(--text-mute)"/>
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="flex items-center gap-1 self-start text-xs opacity-60 hover:opacity-100 cursor-pointer underline"
-          >
-            Edit
-          </button>
-          
-          <button
-            type="button"
-            onClick={onDelete}
-            className="flex items-center gap-1 self-start text-xs opacity-60 hover:opacity-100 cursor-pointer underline"
-          >
-            Delete
-          </button>
-        </div>
-      )}
+        {(comment.reactions?.length ?? 0) > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {comment.reactions.map((r) => {
+              const mine = r.userIds.includes(currentUserId);
+              return (
+                <button
+                  key={r.emoji}
+                  type="button"
+                  onClick={() => onReact(r.emoji)}
+                  className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs cursor-pointer ${
+                    mine ? "bg-input border-current" : "bg-input/50 border-transparent hover:bg-input"
+                  }`}
+                >
+                  <span>{r.emoji}</span>
+                  <span>{r.userIds.length}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {!editing && (
+          <div className="relative flex gap-2 items-center" ref={pickerRef}>
+            <button
+              type="button"
+              onClick={() => setPickerOpen((v) => !v)}
+              aria-label="Add reaction"
+              aria-expanded={pickerOpen}
+              className="opacity-60 hover:opacity-100 cursor-pointer"
+            >
+              <SmilePlus size={14} className="text-(--text-mute)" />
+            </button>
+
+            <button type="button" onClick={onReply} className={actionBtn}>
+              Reply
+            </button>
+
+            {isOwn && (
+              <>
+                <button type="button" onClick={() => setEditing(true)} className={actionBtn}>
+                  Edit
+                </button>
+                <button type="button" onClick={onDelete} className={actionBtn}>
+                  Delete
+                </button>
+              </>
+            )}
+
+            {pickerOpen && (
+              <div className="absolute left-0 top-full z-20 mt-1">
+                <Suspense fallback={null}>
+                  <EmojiPicker
+                    reactionsDefaultOpen
+                    allowExpandReactions
+                    reactions={["1f44d", "2764-fe0f", "1f602", "1f389", "1f62e", "1f622"]}
+                    lazyLoadEmojis
+                    previewConfig={{ showPreview: false }}
+                    width={300}
+                    height={380}
+                    onReactionClick={pick}
+                    onEmojiClick={pick}
+                  />
+                </Suspense>
+              </div>
+            )}
+          </div>
+        )}
     </li>
   );
 }
 
 function CommentsPanel({ activity, currentUserId }: CommentsPanelProps) {
-  const { items, hasMore, error, loadMore, addComment, editComment, removeComment } = activity;
+  const { items, hasMore, error, loadMore, addComment, editComment, removeComment, toggleReaction } = activity;
   const [showDetails, setShowDetails] = useState(false);
 
   const visibleItems = showDetails ? items : items.filter((item) => item.type === "comment");
@@ -158,8 +236,13 @@ function CommentsPanel({ activity, currentUserId }: CommentsPanelProps) {
               key={item.id}
               comment={item}
               isOwn={item.author?.id === currentUserId}
+              currentUserId={currentUserId}
               onEdit={(text) => editComment(item.id, text)}
               onDelete={() => removeComment(item.id)}
+              onReact={(emoji) => toggleReaction(item.id, emoji)}
+              onReply={() => {
+                /* TODO: patrz niżej */
+              }}
             />
           ) : (
             <li key={item.id} className="text-xs opacity-70">

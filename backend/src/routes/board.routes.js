@@ -4,7 +4,7 @@ import { createColumn, deleteColumn, updateColumn } from "../controllers/column.
 import { requireBoardMember, requireColumnAccess, requirePermission } from "../middleware/boardAccess.js";
 import { addMember, removeMember, updateMemberRole } from "../controllers/boardMembers.controller.js";
 import { createLabel, deleteLabel, getBoardLabels, updateLabel } from "../controllers/label.controller.js";
-import { createComment, deleteComment, getNoteActivity, updateComment } from "../controllers/noteActivity.controller.js";
+import { createComment, deleteComment, getNoteActivity, toggleCommentReaction, updateComment } from "../controllers/noteActivity.controller.js";
 import { getPermissions, updatePermissions } from "../controllers/boardPermissions.controller.js";
 
 const router = express.Router();
@@ -30,6 +30,7 @@ router.patch("/:boardId/columns/:columnId", requirePermission("manageColumns"), 
 router.patch("/:boardId/members/:userId", requirePermission("changeMemberRoles"), updateMemberRole);
 router.patch("/:boardId/labels/:id", requirePermission("manageLabels"), updateLabel);
 router.patch("/:boardId/notes/:noteId/comments/:commentId", requireBoardMember("member"), updateComment);
+router.put("/:boardId/notes/:noteId/comments/:commentId/reactions", requireBoardMember("member"), toggleCommentReaction);
 
 // DELETE
 router.delete("/:boardId", requirePermission("deleteBoard"), deleteBoard);

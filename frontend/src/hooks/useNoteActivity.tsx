@@ -41,8 +41,8 @@ export function useNoteActivity(boardId: string, noteId: string, onCommentsChang
     setHasMore(res.hasMore);
   };
 
-  const addComment = async (text: string) => {
-    const created = await noteActivityService.createComment(boardId, noteId, text);
+  const addComment = async (text: string, parentId?: string) => {
+    const created = await noteActivityService.createComment(boardId, noteId, text, parentId);
     setItems((prev) => [created, ...prev]);
     onCommentsChange?.(noteId, +1);
   };

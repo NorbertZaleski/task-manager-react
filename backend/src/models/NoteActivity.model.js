@@ -28,6 +28,11 @@ const noteActivitySchema = new mongoose.Schema(
             users: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
         },
     ],
+    parentId: { 
+        type: mongoose.Schema.Types.ObjectId, 
+        ref: "NoteActivity", 
+        default: null,
+    },
 
     text: { type: String, trim: true, maxlength: 2000 },
     editedAt: { type: Date },

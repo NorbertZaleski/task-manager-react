@@ -12,8 +12,11 @@ export const noteActivityService = {
       })
       .then((r) => r.data),
 
-  createComment: (boardId: string, noteId: string, text: string) =>
-    api.post<CommentItem>(`${base(boardId, noteId)}/comments`, { text }).then((r) => r.data),
+  createComment(boardId: string, noteId: string, text: string, parentId?: string) {
+    return api
+      .post(`/boards/${boardId}/notes/${noteId}/comments`, { text, parentId })
+      .then((r) => r.data);
+  },
 
   updateComment: (boardId: string, noteId: string, commentId: string, text: string) =>
     api

@@ -102,6 +102,7 @@ export type CommentItem = Base & {
   type: "comment";
   text: string;
   editedAt: string | null;
+  parentId?: string | null;
   reactions: Reaction[];
 };
 

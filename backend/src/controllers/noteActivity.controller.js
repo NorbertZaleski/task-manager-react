@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import Note from "../models/Note.model.js";
-import noteActivityModel from "../models/NoteActivity.model.js";
 import NoteActivityModel from "../models/NoteActivity.model.js";
 
 const AUTHOR_FIELDS = "name avatar";
@@ -23,6 +22,13 @@ const toClientActivity = (a) => ({
       userIds: r.users.map(String),
     })),
   }),
+...(a.type === "comment" && {
+  parentId: a.parentId ? a.parentId.toString() : null,
+  reactions: (a.reactions ?? []).map((r) => ({
+    emoji: r.emoji,
+    userIds: r.users.map(String),
+  })),
+}),
 });
 
 const findBoardNote = async (boardId, noteId) => {
@@ -48,7 +54,7 @@ export const getNoteActivity = async (req, res) => {
     if (!isNaN(before)) filter.createdAt = { $lt: before };
   }
 
-  const items = await noteActivityModel.find(filter)
+  const items = await NoteActivityModel.find(filter)
     .sort({ createdAt: -1 })
     .limit(limit + 1)
     .populate("author", AUTHOR_FIELDS);
@@ -64,7 +70,25 @@ export const createComment = async (req, res) => {
   if (!note) return res.status(404).json({ message: "Note not found" });
 
   const text = validateText(req.body.text);
-  if (!text) return res.status(400).json({ message: "Comment text is required (max 2000 chars)" });
+  if (!text) return res.status(400).json({ message: "Comment text is required" });
+
+  let parentId = null;
+  const { parentId: rawParentId } = req.body;
+  if (rawParentId) {
+    if (!mongoose.isValidObjectId(rawParentId))
+      return res.status(400).json({ message: "Invalid parent comment" });
+
+    const parent = await NoteActivityModel.findOne({
+      _id: rawParentId,
+      note: note._id,
+      type: "comment",
+    });
+    if (!parent) return res.status(400).json({ message: "Invalid parent comment" });
+    if (parent.author.equals(req.user._id))
+      return res.status(400).json({ message: "Cannot reply to your own comment" });
+
+    parentId = parent.parentId ?? parent._id;
+  }
 
   const comment = await NoteActivityModel.create({
     board: note.board,
@@ -72,6 +96,7 @@ export const createComment = async (req, res) => {
     author: req.user._id,
     type: "comment",
     text,
+    parentId,
   });
   await comment.populate("author", AUTHOR_FIELDS);
 
@@ -121,8 +146,12 @@ export const deleteComment = async (req, res) => {
   if (!comment.author.equals(req.user._id))
     return res.status(403).json({ message: "You can delete only your own comments" });
 
-  await comment.deleteOne();
-  res.status(204).end();
+  const result = await NoteActivityModel.deleteMany({
+    note: note._id,
+    type: "comment",
+    $or: [{ _id: comment._id }, { parentId: comment._id }],
+  });
+  res.json({ deletedCount: result.deletedCount });
 };
 
 const EMOJI_RE = /^(\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u;

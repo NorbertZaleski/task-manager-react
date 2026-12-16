@@ -5,6 +5,7 @@ import type { ActivityLogItem, CommentItem } from "../types/types";
 import Avatar from "./Avatar";
 import { Suspense, useEffect, useRef, useState } from "react";
 import Button from "./Button";
+import { Theme, EmojiStyle } from "emoji-picker-react";
 import EmojiPicker from "emoji-picker-react";
 
 type CommentsPanelProps = {
@@ -40,6 +41,10 @@ const describeActivity = (a: ActivityLogItem) => {
       return "marked this note as complete";
     case "reopened":
       return "marked this note as incomplete";
+    case "reacted":
+      return "reacted to this note"
+    case "react_removed":
+      return "removed the reaction to this note"
     default:
       return a.action;
   }
@@ -60,11 +65,13 @@ function CommentRow({
   onEdit: (text: string) => void;
   onDelete: () => void;
   onReact: (emoji: string) => void;
-  onReply: () => void;
+  onReply: (text: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
+  const [replying, setReplying] = useState(false);
+  const mention = `@${comment.author?.name ?? "user"} `;
 
   const actionBtn =
     "flex items-center gap-1 self-start text-xs opacity-60 hover:opacity-100 cursor-pointer underline";
@@ -128,8 +135,10 @@ function CommentRow({
                   key={r.emoji}
                   type="button"
                   onClick={() => onReact(r.emoji)}
-                  className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs cursor-pointer ${
-                    mine ? "bg-input border-current" : "bg-input/50 border-transparent hover:bg-input"
+                  className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs cursor-pointer transition-colors hover:bg-(--hover-white-darker) ${
+                    mine
+                      ? "bg-(--hover-white-darker)/50 text-white"
+                      : "bg-input hover:bg-(--hover-white)/50"
                   }`}
                 >
                   <span>{r.emoji}</span>
@@ -152,9 +161,11 @@ function CommentRow({
               <SmilePlus size={14} className="text-(--text-mute)" />
             </button>
 
-            <button type="button" onClick={onReply} className={actionBtn}>
-              Reply
-            </button>
+            {!isOwn && (
+              <button type="button" onClick={() => setReplying(true)} className={actionBtn}>
+                Reply
+              </button>
+            )}
 
             {isOwn && (
               <>
@@ -171,19 +182,38 @@ function CommentRow({
               <div className="absolute left-0 top-full z-20 mt-1">
                 <Suspense fallback={null}>
                   <EmojiPicker
-                    reactionsDefaultOpen
-                    allowExpandReactions
-                    reactions={["1f44d", "2764-fe0f", "1f602", "1f389", "1f62e", "1f622"]}
+                    theme={Theme.DARK}
+                    emojiStyle={EmojiStyle.NATIVE}
                     lazyLoadEmojis
                     previewConfig={{ showPreview: false }}
                     width={300}
                     height={380}
+                    style={{ "--epr-emoji-size": "22px" } as React.CSSProperties}
                     onReactionClick={pick}
                     onEmojiClick={pick}
                   />
                 </Suspense>
               </div>
             )}
+          </div>
+        )}
+
+        {replying && (
+          <div className="mt-1">
+            <EditableText
+              value={mention}
+              editing
+              onEditingChange={setReplying}
+              onCommit={(text) => {
+                if (text.trim() !== mention.trim()) onReply(text);
+              }}
+              multiline
+              showActions
+              maxLength={2000}
+              className="w-full text-sm whitespace-pre-wrap"
+              viewClassName="rounded-md px-3 py-2 bg-input"
+              editClassName="rounded-md px-3 py-2 outline outline-1"
+            />
           </div>
         )}
     </li>
@@ -195,6 +225,18 @@ function CommentsPanel({ activity, currentUserId }: CommentsPanelProps) {
   const [showDetails, setShowDetails] = useState(false);
 
   const visibleItems = showDetails ? items : items.filter((item) => item.type === "comment");
+  const ids = new Set(items.map((i) => i.id));
+  const isReply = (i: (typeof items)[number]) =>
+    i.type === "comment" && !!i.parentId && ids.has(i.parentId);
+
+  const repliesByParent = new Map<string, CommentItem[]>();
+  for (const i of [...items].reverse()) {
+    if (i.type === "comment" && isReply(i)) {
+      const list = repliesByParent.get(i.parentId!) ?? [];
+      list.push(i);
+      repliesByParent.set(i.parentId!, list);
+    }
+  }
 
   return (
     <div className="flex flex-col w-full min-w-0">
@@ -230,20 +272,37 @@ function CommentsPanel({ activity, currentUserId }: CommentsPanelProps) {
       {error && <p className="text-sm text-red-500">{error}</p>}
 
       <ul className="flex flex-col gap-4">
-        {visibleItems.map((item) =>
+        {visibleItems.filter((item) => !isReply(item)).map((item) =>
           item.type === "comment" ? (
-            <CommentRow
-              key={item.id}
-              comment={item}
-              isOwn={item.author?.id === currentUserId}
-              currentUserId={currentUserId}
-              onEdit={(text) => editComment(item.id, text)}
-              onDelete={() => removeComment(item.id)}
-              onReact={(emoji) => toggleReaction(item.id, emoji)}
-              onReply={() => {
-                /* TODO: patrz niżej */
-              }}
-            />
+            <li key={item.id} className="flex flex-col gap-3">
+              <CommentRow
+                comment={item}
+                isOwn={item.author?.id === currentUserId}
+                currentUserId={currentUserId}
+                onEdit={(text) => editComment(item.id, text)}
+                onDelete={() => removeComment(item.id)}
+                onReact={(emoji) => toggleReaction(item.id, emoji)}
+                onReply={(text) => addComment(text, item.id)}
+              />
+
+              {(repliesByParent.get(item.id) ?? []).length > 0 && (
+                <ul className="flex flex-col gap-3 ml-6 pl-3 border-l border-(--border-mute)">
+                  {repliesByParent.get(item.id)!.map((reply) => (
+                    <li key={reply.id}>
+                      <CommentRow
+                        comment={reply}
+                        isOwn={reply.author?.id === currentUserId}
+                        currentUserId={currentUserId}
+                        onEdit={(text) => editComment(reply.id, text)}
+                        onDelete={() => removeComment(reply.id)}
+                        onReact={(emoji) => toggleReaction(reply.id, emoji)}
+                        onReply={(text) => addComment(text, item.id)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
           ) : (
             <li key={item.id} className="text-xs opacity-70">
               <span className="font-semibold">{item.author?.name ?? "Someone"}</span>{" "}

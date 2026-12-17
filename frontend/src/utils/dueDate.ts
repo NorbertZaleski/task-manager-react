@@ -43,6 +43,20 @@ export function getDueStatus(iso: string, completed = false): DueStatus {
     return "normal";
 }
 
+export function getChecklistStatus(
+  items: { done?: boolean; dueDate?: string | null }[]
+): DueStatus {
+  if (items.length > 0 && items.every((i) => i.done)) return "completed";
+
+  const statuses = items
+    .filter((i) => i.dueDate && !i.done)
+    .map((i) => getDueStatus(i.dueDate!));
+
+  if (statuses.includes("overdue")) return "overdue";
+  if (statuses.includes("soon")) return "soon";
+  return "normal";
+}
+
 export const dueClassBase = "font-semibold text-[12px] rounded-sm p-1 w-fit";
 
 export const dueStatusClass: Record<DueStatus, string> = {

@@ -184,19 +184,33 @@ export const toggleCommentReaction = async (req, res) => {
 
   const userId = req.user._id;
   const reaction = comment.reactions.find((r) => r.emoji === emoji);
+  let added;
 
   if (!reaction) {
     if (comment.reactions.length >= 20)
       return res.status(400).json({ message: "Too many different reactions" });
     comment.reactions.push({ emoji, users: [userId] });
+    added = true;
   } else if (reaction.users.some((u) => u.equals(userId))) {
     reaction.users.pull(userId);
     if (reaction.users.length === 0) comment.reactions.pull(reaction._id);
+    added = false;
   } else {
     reaction.users.push(userId);
+    added = true;
   }
 
   await comment.save();
+
+  await NoteActivityModel.create({
+    board: note.board,
+    note: note._id,
+    author: userId,
+    type: "activity",
+    action: added ? "reacted" : "react_removed",
+    meta: { emoji, commentId: comment._id },
+  });
+  
   await comment.populate("author", AUTHOR_FIELDS);
 
   res.json(toClientActivity(comment));

@@ -1,5 +1,5 @@
-import { AlignLeft, Clock, Eye, MessageSquareText, Paperclip } from "lucide-react";
-import { getDueStatus, formatDueDate, dueClassBase, dueStatusClass } from "../utils/dueDate";
+import { AlignLeft, CheckSquare2, Clock, Eye, MessageSquareText, Paperclip } from "lucide-react";
+import { getDueStatus, formatDueDate, dueClassBase, dueStatusClass, getChecklistStatus } from "../utils/dueDate";
 import { getTextColor } from "../utils/getTextColor";
 import { useLabels } from "../context/LabelsContext";
 import type { Note } from "../types/types";
@@ -22,6 +22,10 @@ function Card({ note, onOpen, onDropNote, isDragging, onDragStartNote, onDragHov
     const user = useAuth();
     
     const commentsCount = note.commentsCount ?? 0;
+    const items = note.checklists?.flatMap((c)=> c.items) ?? [];
+    const doneItemsCount = items.filter((i)=> i.done).length;
+    const checklistStatus = getChecklistStatus(items);
+    const noteAttachments = note.attachments?.flatMap((a)=> a.id) ?? [];
 
     return (
         <div
@@ -115,9 +119,17 @@ function Card({ note, onOpen, onDropNote, isDragging, onDragStartNote, onDragHov
                 )}
 
                 {/*fix for imgs*/}
-                {note.attachments?.length>0 && (
+                {noteAttachments.length>0 && (
                     <span>
                         <Paperclip size={16} />
+                    </span>
+                )}
+
+                {items.length>0 && (
+                    <span className={`flex gap-1 items-center text-sm px-1 py-0.5 rounded-sm ${dueStatusClass[checklistStatus]}
+                    `}>
+                        <CheckSquare2 size={16}/>
+                        <span>{doneItemsCount}/{items.length}</span>
                     </span>
                 )}
             </div>

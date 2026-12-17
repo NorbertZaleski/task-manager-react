@@ -15,7 +15,7 @@ export function useNoteActivity(boardId: string, noteId: string, onCommentsChang
       return;
     }
     let cancelled = false;
-    setLoading(true);
+    if (reloadKey === 0) setLoading(true);
     noteActivityService
       .list(boardId, noteId)
       .then((res) => {
@@ -63,6 +63,7 @@ export function useNoteActivity(boardId: string, noteId: string, onCommentsChang
       const updated = await noteActivityService.toggleReaction(boardId, noteId, commentId, emoji);
       setItems((prev) => prev.map((i) => (i.id === commentId ? updated : i)));
       setError(null);
+      reload();
     } catch {
       setError("Failed to update reaction");
     }

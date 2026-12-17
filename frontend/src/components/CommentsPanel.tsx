@@ -42,9 +42,9 @@ const describeActivity = (a: ActivityLogItem) => {
     case "reopened":
       return "marked this note as incomplete";
     case "reacted":
-      return "reacted to this note"
+      return `reacted ${m.emoji ?? ""} to a comment`;
     case "react_removed":
-      return "removed the reaction to this note"
+      return `removed the ${m.emoji ?? ""} reaction from a comment`;
     default:
       return a.action;
   }
@@ -296,7 +296,7 @@ function CommentsPanel({ activity, currentUserId }: CommentsPanelProps) {
                         onEdit={(text) => editComment(reply.id, text)}
                         onDelete={() => removeComment(reply.id)}
                         onReact={(emoji) => toggleReaction(reply.id, emoji)}
-                        onReply={(text) => addComment(text, item.id)}
+                        onReply={(text) => addComment(text, reply.id)}
                       />
                     </li>
                   ))}

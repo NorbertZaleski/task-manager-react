@@ -8,7 +8,7 @@ const checklistItemSchema = new mongoose.Schema({
 });
 
 const checklistSchema = new mongoose.Schema({
-    title: { type: String, default: "Lista zadań", maxlength: 100 },
+    title: { type: String, default: "To do list", maxlength: 100 },
     items: { type: [checklistItemSchema], default: [] },
 });
 
